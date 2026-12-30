@@ -17,7 +17,7 @@ import sys
 
 import case1
 import case2
-from dsm import format_report, solve_dsm
+from dsm import InfeasibleError, format_report, solve_dsm
 
 
 CASES = {
@@ -32,6 +32,14 @@ CASES = {
         "default_lamda": 0.6,
     },
 }
+
+
+def fraction(text: str) -> float:
+    """Read a number from 0 to 1."""
+    value = float(text)
+    if not 0 <= value <= 1:
+        raise argparse.ArgumentTypeError(f"{text} is not between 0 and 1")
+    return value
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -53,7 +61,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--lamda",
-        type=float,
+        type=fraction,
         default=None,
         help="Minimum single-coverage fraction within rt1 (default: case-specific).",
     )
@@ -72,14 +80,18 @@ def main(argv: list[str] | None = None) -> int:
     rt1 = args.rt1 if args.rt1 is not None else case["default_rt1"]
     lamda = args.lamda if args.lamda is not None else case["default_lamda"]
 
-    result = solve_dsm(
-        module.TIME,
-        module.DEMAND,
-        P=module.P,
-        rt1=rt1,
-        lamda=lamda,
-        verbose=args.verbose,
-    )
+    try:
+        result = solve_dsm(
+            module.TIME,
+            module.DEMAND,
+            P=module.P,
+            rt1=rt1,
+            lamda=lamda,
+            verbose=args.verbose,
+        )
+    except InfeasibleError as error:
+        print(error, file=sys.stderr)
+        return 1
     print(format_report(result, rt1=rt1, lamda=lamda, station_names=module.STATION_NAMES))
     return 0
 
