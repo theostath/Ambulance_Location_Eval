@@ -134,6 +134,8 @@ python run.py --case 2 --rt1 8     # 62.4%
 | `--lamda`    | Required single-coverage fraction within `rt1`.                 | 0.42 (case 1) / 0.6 (case 2) |
 | `--verbose`  | Print pymprog solver progress.                                  | off                      |
 
+If no layout can reach the coverage that you ask for, the program says so and exits with 1.
+
 The legacy entry points still work standalone:
 
 ```bash
@@ -149,7 +151,7 @@ python case2.py
 pytest tests/
 ```
 
-Smoke tests pin all four headline numbers and the derived `rt2` for both cases.
+The tests pin all four headline numbers and the derived `rt2` for both cases, and check that an unreachable target is an error.
 
 ---
 

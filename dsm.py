@@ -12,6 +12,11 @@ from typing import NamedTuple, Sequence
 
 import numpy as np
 from pymprog import model
+from swiglpk import GLP_OFF, GLP_ON, GLP_OPT, glp_term_out
+
+
+class InfeasibleError(ValueError):
+    """No placement of the ambulances satisfies the constraints."""
 
 
 class DSMResult(NamedTuple):
@@ -61,6 +66,11 @@ def solve_dsm(
         least once within rt1.
     rt2 : secondary threshold in minutes. Defaults to ``derive_rt2(time)``.
     verbose : pass-through to pymprog's solver verbosity.
+
+    Raises
+    ------
+    InfeasibleError : no layout satisfies the constraints, for example
+        because ``lamda`` asks for more coverage than the stations can give.
     """
     time = np.asarray(time)
     demand = np.asarray(demand)
@@ -80,6 +90,8 @@ def solve_dsm(
 
     p = model("Ambulance DSM")
     p.verbose(verbose)
+    # pymprog's own switch does not silence GLPK.
+    glp_term_out(GLP_ON if verbose else GLP_OFF)
 
     x1 = p.var("x1", n_points, kind=int, bounds=(0, 1))
     x2 = p.var("x2", n_points, kind=int, bounds=(0, 1))
@@ -105,6 +117,14 @@ def solve_dsm(
     sum(y[i] for i in range(n_stations)) <= P                            # R5
 
     p.solve()
+
+    # Without a solution GLPK leaves every variable at 0, which reads like a real layout.
+    if p.status() != GLP_OPT:
+        p.end()
+        raise InfeasibleError(
+            f"No layout of {P} ambulances covers {lamda * 100:g}% of the demand "
+            f"within {rt1} min and all of it within {rt2} min."
+        )
 
     objective = sum(demand[i] * x2[i].primal for i in range(n_points))
     counts = [int(round(y[i].primal)) for i in range(n_stations)]
