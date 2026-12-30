@@ -12,7 +12,7 @@ from typing import NamedTuple, Sequence
 
 import numpy as np
 from pymprog import model
-from swiglpk import GLP_OPT
+from swiglpk import GLP_OFF, GLP_ON, GLP_OPT, glp_term_out
 
 
 class InfeasibleError(ValueError):
@@ -90,6 +90,8 @@ def solve_dsm(
 
     p = model("Ambulance DSM")
     p.verbose(verbose)
+    # pymprog's own switch does not silence GLPK.
+    glp_term_out(GLP_ON if verbose else GLP_OFF)
 
     x1 = p.var("x1", n_points, kind=int, bounds=(0, 1))
     x2 = p.var("x2", n_points, kind=int, bounds=(0, 1))
@@ -120,7 +122,7 @@ def solve_dsm(
     if p.status() != GLP_OPT:
         p.end()
         raise InfeasibleError(
-            f"No layout of {P} ambulances covers {lamda:.0%} of the demand "
+            f"No layout of {P} ambulances covers {lamda * 100:g}% of the demand "
             f"within {rt1} min and all of it within {rt2} min."
         )
 
