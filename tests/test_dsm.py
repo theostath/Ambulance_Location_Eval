@@ -64,3 +64,16 @@ def test_the_command_line_says_so_and_fails(capsys):
 def test_a_fraction_outside_0_to_1_is_refused(lamda):
     with pytest.raises(SystemExit):
         run.main(["--case", "1", "--lamda", lamda])
+
+
+def test_the_message_does_not_round_the_target_to_one_that_works():
+    """42% is reachable in case 1, and 42.5% is not."""
+    with pytest.raises(InfeasibleError, match="42.5%"):
+        solve_dsm(case1.TIME, case1.DEMAND, P=case1.P, rt1=8, lamda=0.425)
+
+
+def test_the_solver_is_silent_unless_asked(capfd):
+    run.main(["--case", "1"])
+    assert "GLPK" not in capfd.readouterr().out
+    run.main(["--case", "1", "--verbose"])
+    assert "GLPK" in capfd.readouterr().out
