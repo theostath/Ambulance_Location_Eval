@@ -15,7 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import case1
 import case2
-from dsm import derive_rt2, solve_dsm
+import run
+from dsm import InfeasibleError, derive_rt2, solve_dsm
 
 
 @pytest.mark.parametrize(
@@ -43,3 +44,23 @@ def test_derive_rt2_matches_known_cases():
 def test_demand_invariant():
     assert case1.DEMAND.sum() == 125
     assert case2.DEMAND.sum() == 125
+
+
+@pytest.mark.parametrize("module, lamda", [(case1, 0.9), (case2, 0.95)], ids=["case1", "case2"])
+def test_a_target_that_no_layout_reaches_is_an_error(module, lamda):
+    """It used to come back as a layout with 0 ambulances and 0% coverage."""
+    with pytest.raises(InfeasibleError, match="No layout"):
+        solve_dsm(module.TIME, module.DEMAND, P=module.P, rt1=8, lamda=lamda)
+
+
+def test_the_command_line_says_so_and_fails(capsys):
+    assert run.main(["--case", "1", "--rt1", "8", "--lamda", "0.9"]) == 1
+    out, err = capsys.readouterr()
+    assert "Ambulances per station" not in out
+    assert "No layout" in err
+
+
+@pytest.mark.parametrize("lamda", ["-0.1", "1.5", "nan"])
+def test_a_fraction_outside_0_to_1_is_refused(lamda):
+    with pytest.raises(SystemExit):
+        run.main(["--case", "1", "--lamda", lamda])
